@@ -45,15 +45,42 @@ document.getElementById("breakdownBtn")?.addEventListener("click", () => {
   // ===============================
   // Get Risk Data from Storage
   // ===============================
+  // Get current tab URL
+chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  const currentUrl = tabs[0].url;
+
   chrome.storage.local.get("riskData", ({ riskData }) => {
-    if (!riskData) {
-      showNoData();
-      return;
+    // If no stored data OR the URL has changed, trigger a fresh analysis
+    if (!riskData || riskData.url !== currentUrl) {
+      console.log("🔄 URL changed or no data – forcing analysis from popup");
+
+      chrome.runtime.sendMessage(
+        {
+          action: "analyzeUrl",
+          url: currentUrl,
+          pageText: "",      // no page content available
+          linksCount: 0,
+        },
+        (response) => {
+          if (response?.success) {
+            console.log("✅ Forced analysis complete, storage will update soon");
+          } else {
+            console.warn("⚠️ Forced analysis failed:", response?.error);
+          }
+        }
+      );
     }
 
-    console.log("📊 Risk Data:", riskData);
-    updateUI(riskData);
+    // Now update the UI with whatever is currently in storage
+    // (could be old data, but storage.onChanged will refresh it when new data arrives)
+    if (!riskData) {
+      showNoData();
+    } else {
+      console.log("📊 Risk Data (may be stale):", riskData);
+      updateUI(riskData);
+    }
   });
+});
 
   // ===============================
   // Update UI with Risk Data
